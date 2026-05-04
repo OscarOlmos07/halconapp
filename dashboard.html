@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Dashboard Halcón PRO</title>
+
+<style>
+body {
+  font-family: Arial;
+  background: #f4f6f9;
+  padding: 20px;
+}
+
+h1 { color: #2c3e50; }
+
+.container {
+  background: white;
+  padding: 20px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+}
+
+input, select {
+  padding: 8px;
+  margin: 5px;
+}
+
+button {
+  padding: 6px 10px;
+  margin: 2px;
+  border: none;
+  cursor: pointer;
+  border-radius: 5px;
+}
+
+.estado { background: #3498db; color: white; }
+.delete { background: red; color: white; }
+.restore { background: green; color: white; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th, td {
+  padding: 10px;
+  border-bottom: 1px solid #ddd;
+  text-align: center;
+}
+
+img { width: 80px; }
+</style>
+</head>
+
+<body>
+
+<h1>📊 Dashboard de Pedidos</h1>
+
+<div class="container">
+<h3>👤 Simulación de Rol</h3>
+<select id="rol">
+  <option>Admin</option>
+  <option>Ventas</option>
+  <option>Almacén</option>
+  <option>Ruta</option>
+</select>
+</div>
+
+<div class="container">
+<h3>➕ Crear Pedido</h3>
+<input id="cliente" placeholder="Número de cliente">
+<input id="factura" placeholder="Número de factura">
+<button onclick="crearPedido()">Crear</button>
+</div>
+
+<div class="container">
+<button onclick="cargarPedidos()">🔄 Actualizar</button>
+<button onclick="verEliminados()">🗑 Ver eliminados</button>
+
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Cliente</th>
+<th>Factura</th>
+<th>Estado</th>
+<th>Evidencia</th>
+<th>Acciones</th>
+</tr>
+</thead>
+<tbody id="tabla"></tbody>
+</table>
+</div>
+
+<script>
+
+let verBorrados = false;
+
+function getRol() {
+  return document.getElementById("rol").value;
+}
+
+// CREAR PEDIDO
+async function crearPedido() {
+  if (getRol() !== "Ventas" && getRol() !== "Admin") {
+    alert("Solo Ventas o Admin pueden crear pedidos");
+    return;
+  }
+
+  const cliente = document.getElementById("cliente").value;
+  const factura = document.getElementById("factura").value;
+
+  await fetch("http://localhost:3000/pedidos", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ numeroCliente: cliente, factura })
+  });
+
+  cargarPedidos();
+}
+
+// CARGAR PEDIDOS
+async function cargarPedidos() {
+  const res = await fetch("http://localhost:3000/pedidos");
+  const data = await res.json();
+
+  const tabla = document.getElementById("tabla");
+  tabla.innerHTML = "";
+
+  data.forEach(p => {
+
+    if (verBorrados && !p.eliminado) return;
+    if (!verBorrados && p.eliminado) return;
+
+    let botones = "";
+
+    if (getRol() === "Almacén" || getRol() === "Admin") {
+      botones += `<button class="estado" onclick="cambiarEstado(${p.id}, 'En proceso')">Proceso</button>`;
+    }
+
+    if (getRol() === "Ruta" || getRol() === "Admin") {
+      botones += `<button class="estado" onclick="cambiarEstado(${p.id}, 'En ruta')">Ruta</button>`;
+      botones += `<button class="estado" onclick="cambiarEstado(${p.id}, 'Entregado')">Entregado</button>`;
+      botones += `<input type="file" onchange="subirFoto(event, ${p.id})">`;
+    }
+
+    let fila = `
+    <tr>
+      <td>${p.id}</td>
+      <td>${p.numeroCliente}</td>
+      <td>${p.factura}</td>
+      <td>${p.estado}</td>
+      <td>
+        ${p.evidencia ? `<img src="http://localhost:3000/uploads/${p.evidencia}">` : "—"}
+      </td>
+      <td>
+        ${botones}
+        ${!p.eliminado 
+          ? `<button class="delete" onclick="eliminar(${p.id})">Eliminar</button>` 
+          : `<button class="restore" onclick="restaurar(${p.id})">Restaurar</button>`
+        }
+      </td>
+    </tr>
+    `;
+
+    tabla.innerHTML += fila;
+  });
+}
+
+// CAMBIAR ESTADO
+async function cambiarEstado(id, estado) {
+  await fetch(`http://localhost:3000/pedidos/${id}/estado`, {
+    method: "PUT",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ estado })
+  });
+  cargarPedidos();
+}
+
+// ELIMINAR
+async function eliminar(id) {
+  await fetch(`http://localhost:3000/pedidos/${id}`, { method: "DELETE" });
+  cargarPedidos();
+}
+
+// RESTAURAR
+async function restaurar(id) {
+  await fetch(`http://localhost:3000/pedidos/${id}/restaurar`, { method: "PUT" });
+  cargarPedidos();
+}
+
+// SUBIR FOTO
+async function subirFoto(e, id) {
+  const file = e.target.files[0];
+  const formData = new FormData();
+  formData.append("foto", file);
+
+  await fetch(`http://localhost:3000/pedidos/${id}/evidencia`, {
+    method: "POST",
+    body: formData
+  });
+
+  cargarPedidos();
+}
+
+// VER ELIMINADOS
+function verEliminados() {
+  verBorrados = !verBorrados;
+  cargarPedidos();
+}
+
+// INICIO
+cargarPedidos();
+
+</script>
+
+</body>
+</html>
