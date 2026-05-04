@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Consulta de Pedido</title>
+</head>
+<body>
+
+    <h2>Consultar Pedido</h2>
+
+    <input id="cliente" placeholder="Número de cliente">
+    <input id="factura" placeholder="Número de factura">
+    <button onclick="consultar()">Consultar</button>
+
+    <div id="resultado"></div>
+
+    <script>async function consultar() {
+  const cliente = document.getElementById("cliente").value;
+  const factura = document.getElementById("factura").value;
+
+  const res = await fetch(`http://localhost:3000/pedidos/consulta?cliente=${cliente}&factura=${factura}`);
+
+  if (!res.ok) {
+    document.getElementById("resultado").innerText = "Pedido no encontrado";
+    return;
+  }
+
+  const data = await res.json();
+
+  let html = `<h3>Estado: ${data.estado}</h3>`;
+
+  if (data.estado === "Entregado" && data.evidencia) {
+    html += `<img src="http://localhost:3000/uploads/${data.evidencia}" width="300"/>`;
+  }
+
+  document.getElementById("resultado").innerHTML = html;
+}</script>
+
+</body>
+</html>
